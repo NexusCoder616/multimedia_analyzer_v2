@@ -1,56 +1,67 @@
-let db;
-try {
-  const Database = require('better-sqlite3');
-  const path = require('path');
-  const fs = require('fs-extra');
-  const os = require('os');
-  require('dotenv').config();
+// In-memory database mock for Vercel stability
+// Native modules like better-sqlite3 often fail on serverless environments.
+const history = [];
+const jobs = {};
 
-  const isProduction = process.env.NODE_ENV === 'production';
-  const baseDir = isProduction ? os.tmpdir() : process.cwd();
-  const dbPath = path.resolve(baseDir, process.env.DB_URL || './db/analysis.sqlite');
+const db = {
+  prepare: (query) => {
+    const q = query.toLowerCase();
+    return {
+      run: (...params) => {
+        if (q.includes('insert into analysis_history')) {
+          history.unshift({
+            id: history.length + 1,
+            media_type: params[0],
+            format: params[1],
+            original_size: params[2],
+            compressed_size: params[3],
+            quality: params[4],
+            compression_type: params[5],
+            timestamp: new Date().toISOString()
+          });
+        } else if (q.includes('insert into jobs')) {
+          const id = params[0];
+          jobs[id] = { 
+            id, 
+            status: params[1], 
+            type: params[2], 
+            progress: 0, 
+            created_at: new Date().toISOString(), 
+            updated_at: new Date().toISOString() 
+          };
+        } else if (q.includes('update jobs')) {
+          // Simplified job update logic
+          const jobId = params[params.length - 1];
+          if (jobs[jobId]) {
+            if (q.includes('status = ?')) jobs[jobId].status = params[0];
+            if (q.includes('result = ?')) {
+              // Store as object in memory, controller will handle it
+              try {
+                jobs[jobId].result = typeof params[0] === 'string' ? JSON.parse(params[0]) : params[0];
+              } catch(e) {
+                jobs[jobId].result = params[0];
+              }
+            }
+            jobs[jobId].updated_at = new Date().toISOString();
+          }
+        }
+        return { lastInsertRowid: history.length };
+      },
+      all: () => {
+        if (q.includes('from analysis_history')) return history;
+        return [];
+      },
+      get: (...params) => {
+        if (q.includes('from jobs')) {
+          return jobs[params[0]] || null;
+        }
+        return null;
+      }
+    };
+  },
+  exec: () => {}
+};
 
-  // Ensure directory exists
-  fs.ensureDirSync(path.dirname(dbPath));
-
-  db = new Database(dbPath);
-
-  // Initialize tables
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS analysis_history (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      media_type TEXT,
-      format TEXT,
-      original_size TEXT,
-      compressed_size TEXT,
-      quality INTEGER,
-      compression_type TEXT,
-      timestamp DATETIME DEFAULT CURRENT_TIMESTAMP
-    );
-
-    CREATE TABLE IF NOT EXISTS jobs (
-      id TEXT PRIMARY KEY,
-      status TEXT,
-      type TEXT,
-      progress INTEGER DEFAULT 0,
-      result JSON,
-      error TEXT,
-      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
-    );
-  `);
-  console.log("✅ Database initialized successfully");
-} catch (err) {
-  console.error("❌ Database initialization failed. Using in-memory mock.", err);
-  // Simple mock for better-sqlite3 interface
-  db = {
-    prepare: () => ({
-      run: () => ({ lastInsertRowid: 0 }),
-      all: () => [],
-      get: () => null
-    }),
-    exec: () => {}
-  };
-}
+console.log("🚀 Using in-memory database fallback for Vercel");
 
 module.exports = db;

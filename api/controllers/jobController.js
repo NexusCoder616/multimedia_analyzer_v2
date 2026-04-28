@@ -10,8 +10,8 @@ exports.getJobStatus = (req, res) => {
       return res.status(404).json({ error: true, message: "Job not found" });
     }
 
-    // Parse JSON result if it exists
-    if (job.result) {
+    // Parse JSON result if it exists and is a string
+    if (job.result && typeof job.result === 'string') {
       job.result = JSON.parse(job.result);
     }
 
