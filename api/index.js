@@ -40,8 +40,8 @@ app.use('/outputs', express.static(outputsDir));
 // Static file serving for frontend
 app.use(express.static(path.join(__dirname, '../')));
 
-// Serve frontend files from root
-app.use(express.static(path.join(__dirname, '../')));
+// Health Check / Ping
+app.get('/api/ping', (req, res) => res.json({ status: "alive" }));
 
 // API Routes
 app.use('/api/image', imageRoutes);
