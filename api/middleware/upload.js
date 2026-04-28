@@ -1,9 +1,12 @@
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs-extra');
+const os = require('os');
 require('dotenv').config();
 
-const uploadDir = path.resolve(process.cwd(), process.env.UPLOAD_DIR || './uploads');
+const isProduction = process.env.NODE_ENV === 'production';
+const baseDir = isProduction ? os.tmpdir() : process.cwd();
+const uploadDir = path.resolve(baseDir, process.env.UPLOAD_DIR || './uploads');
 fs.ensureDirSync(uploadDir);
 
 const storage = multer.diskStorage({
