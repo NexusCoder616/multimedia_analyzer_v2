@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Multimedia Compression & Streaming Analyzer</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+</head>
+<body>
+
+  <!-- ═══════════════════════════════════════════
+       BACKGROUND CANVAS (star field + nebula)
+  ══════════════════════════════════════════════ -->
+  <canvas id="bg-canvas"></canvas>
+
+  <!-- ═══════════════════════════════════════════
+       HEADER
+  ══════════════════════════════════════════════ -->
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="header-badge">
+        <span class="pulse-dot"></span>
+        LIVE ANALYSIS
+      </div>
+      <div class="header-center">
+        <h1 class="site-title">
+          Multimedia Compression<br /><span class="title-accent">&amp; Streaming Analyzer</span>
+        </h1>
+        <p class="site-subtitle">Real-time codec intelligence · Adaptive bitrate control · Perceptual quality metrics</p>
+      </div>
+      <div class="header-meta">
+        <div class="meta-item">
+          <span class="meta-label">Engine</span>
+          <span class="meta-val" id="clock">--:--:--</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Version</span>
+          <span class="meta-val">v2.4.1</span>
+        </div>
+      </div>
+    </div>
+    <!-- Orbital ring decoration -->
+    <div class="header-ring ring-1"></div>
+    <div class="header-ring ring-2"></div>
+  </header>
+
+  <!-- ═══════════════════════════════════════════
+       STATS BAR
+  ══════════════════════════════════════════════ -->
+  <div class="stats-bar">
+    <div class="stat-chip">
+      <span class="stat-icon">◈</span>
+      <span class="stat-label">Total Compressed</span>
+      <span class="stat-val" id="stat-compressed">0 KB</span>
+    </div>
+    <div class="stat-divider"></div>
+    <div class="stat-chip">
+      <span class="stat-icon">◉</span>
+      <span class="stat-label">Active Codec</span>
+      <span class="stat-val" id="stat-codec">—</span>
+    </div>
+    <div class="stat-divider"></div>
+    <div class="stat-chip">
+      <span class="stat-icon">◬</span>
+      <span class="stat-label">Quality Index</span>
+      <span class="stat-val" id="stat-quality">—</span>
+    </div>
+    <div class="stat-divider"></div>
+    <div class="stat-chip">
+      <span class="stat-icon">⬡</span>
+      <span class="stat-label">Network</span>
+      <span class="stat-val" id="stat-network">Idle</span>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════
+       MAIN GRID
+  ══════════════════════════════════════════════ -->
+  <main class="main-grid">
+
+    <!-- ─── 1. IMAGE COMPRESSION ─── -->
+    <section class="card card--image" data-module="image">
+      <div class="card-glow" style="--glow-color: #6366f1;"></div>
+      <div class="card-header">
+        <div class="card-icon" style="--icon-color: #6366f1;">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <rect x="1" y="3" width="14" height="10" rx="1.5" stroke="currentColor" stroke-width="1.2"/>
+            <circle cx="5.5" cy="6.5" r="1.5" stroke="currentColor" stroke-width="1.2"/>
+            <path d="M1 10l3.5-3 3 3 2.5-2.5 4 4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="card-title-group">
+          <h2 class="card-title">Image Compression</h2>
+          <span class="card-subtitle">Perceptual codec analysis</span>
+        </div>
+        <div class="card-status" id="img-status-badge">READY</div>
+      </div>
+
+      <div class="image-preview-wrap">
+        <div class="image-preview" id="img-preview">
+          <div class="img-placeholder">
+            <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+              <rect x="2" y="8" width="36" height="24" rx="3" stroke="#6366f1" stroke-width="1.5" stroke-dasharray="4 3"/>
+              <circle cx="13" cy="17" r="4" stroke="#6366f1" stroke-width="1.5"/>
+              <path d="M2 26l9-8 8 8 6-5 13 9" stroke="#6366f1" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>No image loaded</span>
+          </div>
+          <img id="img-display" src="" alt="Preview" class="hidden" />
+          <div class="img-overlay">
+            <span id="img-format-label">—</span>
+          </div>
+        </div>
+        <div class="image-controls">
+          <button class="btn btn--indigo" data-action="show-jpg" onclick="loadImage('jpg')">
+            <span class="btn-dot"></span>Show JPG
+          </button>
+          <button class="btn btn--indigo btn--outline" data-action="show-png" onclick="loadImage('png')">
+            <span class="btn-dot"></span>Show PNG
+          </button>
+        </div>
+      </div>
+
+      <div class="info-grid">
+        <div class="info-cell">
+          <span class="info-label">File Size</span>
+          <span class="info-val" id="img-size">—</span>
+        </div>
+        <div class="info-cell">
+          <span class="info-label">Compression</span>
+          <span class="info-val" id="img-compression">—</span>
+        </div>
+        <div class="info-cell">
+          <span class="info-label">Quality</span>
+          <span class="info-val" id="img-quality">—</span>
+        </div>
+        <div class="info-cell">
+          <span class="info-label">Saved</span>
+          <span class="info-val accent-indigo" id="img-saved">—</span>
+        </div>
+      </div>
+
+      <div class="quality-bar-wrap">
+        <span class="quality-bar-label">Quality Index</span>
+        <div class="quality-track">
+          <div class="quality-fill quality-fill--indigo" id="img-quality-bar" style="width: 0%"></div>
+        </div>
+        <span class="quality-pct" id="img-quality-pct">0%</span>
+      </div>
+    </section>
+
+    <!-- ─── 2. AUDIO COMPRESSION ─── -->
+    <section class="card card--audio" data-module="audio">
+      <div class="card-glow" style="--glow-color: #10b981;"></div>
+      <div class="card-header">
+        <div class="card-icon" style="--icon-color: #10b981;">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <path d="M3 6h1.5v4H3V6zM5.5 4h1.5v8H5.5V4zM8 5.5h1.5v5H8V5.5zM10.5 3h1.5v10h-1.5V3z" fill="currentColor" opacity=".6"/>
+            <path d="M13 6h1.5v4H13V6z" fill="currentColor" opacity=".4"/>
+            <path d="M1 7h1.5v2H1V7z" fill="currentColor" opacity=".3"/>
+          </svg>
+        </div>
+        <div class="card-title-group">
+          <h2 class="card-title">Audio Compression</h2>
+          <span class="card-subtitle">Psychoacoustic bitrate engine</span>
+        </div>
+        <div class="card-status" id="audio-status-badge">READY</div>
+      </div>
+
+      <!-- Hidden audio elements for real playback -->
+      <audio id="audio-el-mp3" preload="none"
+        src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"></audio>
+      <audio id="audio-el-wav" preload="none"
+        src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3"></audio>
+
+      <!-- Upload zone (audio) -->
+      <div class="upload-zone upload-zone--audio" id="audio-upload-zone"
+           ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event,'audio-upload-zone')"
+           ondrop="handleDrop(event,'audio')" onclick="document.getElementById('audio-file-input').click()">
+        <input type="file" id="audio-file-input" accept="audio/*" class="hidden"
+               onchange="handleFileSelect(event,'audio')" />
+        <div class="upload-icon upload-icon--teal">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+            <path d="M9 2v9M6 5l3-3 3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M3 13v1.5A1.5 1.5 0 004.5 16h9A1.5 1.5 0 0015 14.5V13" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+            <path d="M5 8a3 3 0 003 3h2a3 3 0 003-3" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" opacity=".5"/>
+          </svg>
+        </div>
+        <div class="upload-text">
+          <span class="upload-primary">Upload your audio</span>
+          <span class="upload-secondary">MP3, WAV, OGG, AAC, FLAC · drag & drop or click</span>
+        </div>
+        <div class="upload-file-info hidden" id="audio-file-info">
+          <span class="upload-filename" id="audio-filename">—</span>
+          <span class="upload-filesize" id="audio-filesize">—</span>
+        </div>
+      </div>
+
+      <!-- Waveform canvas -->
+      <div class="waveform-wrap">
+        <canvas id="waveform-canvas" width="400" height="80"></canvas>
+        <div class="waveform-overlay">
+          <span class="waveform-label" id="audio-format-label">Select a format</span>
+          <div class="playhead" id="playhead"></div>
+        </div>
+      </div>
+
+      <!-- Simulated player -->
+      <div class="audio-player">
+        <div class="player-time">
+          <span id="audio-current">0:00</span>
+          <span class="player-slash">/</span>
+          <span id="audio-duration">3:45</span>
+        </div>
+        <div class="player-track" id="player-track" onclick="seekAudio(event)">
+          <div class="player-progress" id="player-progress" style="width: 0%"></div>
+          <div class="player-thumb" id="player-thumb" style="left: 0%"></div>
+        </div>
+      </div>
+
+      <div class="audio-controls">
+        <button class="btn btn--teal" onclick="loadAudio('mp3')">
+          <span class="btn-dot"></span>Play MP3
+        </button>
+        <button class="btn btn--teal btn--outline" onclick="loadAudio('wav')">
+          <span class="btn-dot"></span>Play WAV
+        </button>
+        <button class="btn btn--ghost" id="audio-toggle" onclick="toggleAudio()">▶</button>
+      </div>
+
+      <div class="info-grid">
+        <div class="info-cell">
+          <span class="info-label">Bitrate</span>
+          <span class="info-val" id="audio-bitrate">—</span>
+        </div>
+        <div class="info-cell">
+          <span class="info-label">Codec</span>
+          <span class="info-val" id="audio-codec">—</span>
+        </div>
+        <div class="info-cell">
+          <span class="info-label">Channels</span>
+          <span class="info-val" id="audio-channels">—</span>
+        </div>
+        <div class="info-cell">
+          <span class="info-label">Ratio</span>
+          <span class="info-val accent-teal" id="audio-ratio">—</span>
+        </div>
+      </div>
+
+      <div class="quality-bar-wrap">
+        <span class="quality-bar-label">Bitrate Efficiency</span>
+        <div class="quality-track">
+          <div class="quality-fill quality-fill--teal" id="audio-quality-bar" style="width: 0%"></div>
+        </div>
+        <span class="quality-pct" id="audio-quality-pct">0%</span>
+      </div>
+    </section>
+
+    <!-- ─── 3. VIDEO STREAMING ─── -->
+    <section class="card card--video" data-module="video">
+      <div class="card-glow" style="--glow-color: #f59e0b;"></div>
+      <div class="card-header">
+        <div class="card-icon" style="--icon-color: #f59e0b;">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <rect x="1" y="3" width="10" height="10" rx="1.5" stroke="currentColor" stroke-width="1.2"/>
+            <path d="M11 6.5l3.5-2v7L11 9.5v-3z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="card-title-group">
+          <h2 class="card-title">Video Streaming</h2>
+          <span class="card-subtitle">Adaptive bitrate HLS engine</span>
+        </div>
+        <div class="card-status" id="video-status-badge">READY</div>
+      </div>
+
+      <!-- Upload zone (video) -->
+      <div class="upload-zone upload-zone--video" id="video-upload-zone"
+           ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event,'video-upload-zone')"
+           ondrop="handleDrop(event,'video')" onclick="document.getElementById('video-file-input').click()">
+        <input type="file" id="video-file-input" accept="video/*" class="hidden"
+               onchange="handleFileSelect(event,'video')" />
+        <div class="upload-icon upload-icon--amber">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+            <path d="M9 2v9M6 5l3-3 3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M3 13v1.5A1.5 1.5 0 004.5 16h9A1.5 1.5 0 0015 14.5V13" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+            <rect x="2" y="6" width="8" height="6" rx="1" stroke="currentColor" stroke-width="1.1" opacity=".5"/>
+            <path d="M10 8.5l4-2.5v6l-4-2.5" stroke="currentColor" stroke-width="1.1" opacity=".5" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="upload-text">
+          <span class="upload-primary">Upload your video</span>
+          <span class="upload-secondary">MP4, WebM, MOV, AVI · drag & drop or click</span>
+        </div>
+        <div class="upload-file-info hidden" id="video-file-info">
+          <span class="upload-filename" id="video-filename">—</span>
+          <span class="upload-filesize" id="video-filesize">—</span>
+        </div>
+      </div>
+
+      <!-- Video player (real HTML5 video) -->
+      <div class="video-player-wrap">
+        <div class="video-player" id="video-player">
+          <div class="video-placeholder" id="video-placeholder">
+            <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+              <circle cx="24" cy="24" r="22" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="5 3"/>
+              <path d="M20 17l14 7-14 7V17z" fill="#f59e0b" opacity=".8"/>
+            </svg>
+            <span>Select quality to stream</span>
+          </div>
+          <!-- Real HTML5 video element -->
+          <video id="video-el" class="hidden" playsinline muted loop
+            style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:var(--r-lg);">
+          </video>
+          <!-- HUD overlay (shown over the video) -->
+          <div class="video-content hidden" id="video-content">
+            <div class="video-frame-info">
+              <span id="video-res-label">—</span>
+              <span id="video-fps-label">—</span>
+            </div>
+          </div>
+          <div class="video-loading hidden" id="video-loading">
+            <div class="loading-ring"></div>
+            <span id="loading-text">Switching quality…</span>
+          </div>
+          <!-- Progress bar -->
+          <div class="video-progress-bar">
+            <div class="video-progress-fill" id="video-progress-fill" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quality selector -->
+      <div class="quality-selector">
+        <span class="selector-label">Resolution</span>
+        <div class="quality-btns">
+          <button class="quality-btn" data-res="360" onclick="selectVideoQuality(this, '360p')">360p</button>
+          <button class="quality-btn" data-res="720" onclick="selectVideoQuality(this, '720p')">720p</button>
+          <button class="quality-btn" data-res="1080" onclick="selectVideoQuality(this, '1080p')">1080p</button>
+        </div>
+      </div>
+
+      <!-- Network selector -->
+      <div class="quality-selector" style="margin-top: 8px;">
+        <span class="selector-label">Network</span>
+        <div class="quality-btns">
+          <button class="net-btn" data-speed="slow" onclick="selectNetwork(this, 'slow')">Slow</button>
+          <button class="net-btn" data-speed="moderate" onclick="selectNetwork(this, 'moderate')">Moderate</button>
+          <button class="net-btn" data-speed="fast" onclick="selectNetwork(this, 'fast')">Fast</button>
+        </div>
+      </div>
+
+      <div class="video-status-msg" id="video-status-msg">
+        <span class="status-dot"></span>
+        <span id="video-msg-text">Select resolution and network speed to begin streaming simulation.</span>
+      </div>
+
+      <div class="info-grid">
+        <div class="info-cell">
+          <span class="info-label">Resolution</span>
+          <span class="info-val" id="video-res">—</span>
+        </div>
+        <div class="info-cell">
+          <span class="info-label">Bitrate</span>
+          <span class="info-val" id="video-bitrate">—</span>
+        </div>
+        <div class="info-cell">
+          <span class="info-label">Codec</span>
+          <span class="info-val" id="video-codec">—</span>
+        </div>
+        <div class="info-cell">
+          <span class="info-label">Buffer</span>
+          <span class="info-val accent-amber" id="video-buffer">—</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─── 4. ANALYSIS PANEL ─── -->
+    <section class="card card--analysis" data-module="analysis">
+      <div class="card-glow" style="--glow-color: #e879f9;"></div>
+      <div class="card-header">
+        <div class="card-icon" style="--icon-color: #e879f9;">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <path d="M2 12l4-4 3 3 5-7" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="13" cy="4" r="1.5" fill="currentColor" opacity=".6"/>
+          </svg>
+        </div>
+        <div class="card-title-group">
+          <h2 class="card-title">Analysis Panel</h2>
+          <span class="card-subtitle">Dynamic codec intelligence</span>
+        </div>
+        <div class="card-status" id="analysis-status-badge">IDLE</div>
+      </div>
+
+      <div class="analysis-body" id="analysis-body">
+        <div class="analysis-placeholder">
+          <div class="analysis-icon">⬡</div>
+          <p>Interact with any module to generate real-time analysis and codec explanations here.</p>
+        </div>
+      </div>
+
+      <!-- Term tooltips reference -->
+      <div class="term-glossary">
+        <div class="term-chip" data-tip="Amount of data encoded per second. Higher bitrate = better quality but larger file size." onclick="showTip('bitrate')">
+          <span class="term-dot" style="background:#e879f9;"></span>Bitrate
+        </div>
+        <div class="term-chip" data-tip="Discards data the human eye/ear cannot perceive. Smaller files but not perfectly reversible." onclick="showTip('lossy')">
+          <span class="term-dot" style="background:#6366f1;"></span>Lossy
+        </div>
+        <div class="term-chip" data-tip="Preserves all original data. Larger files but perfectly reversible — identical to source." onclick="showTip('lossless')">
+          <span class="term-dot" style="background:#10b981;"></span>Lossless
+        </div>
+        <div class="term-chip" data-tip="Codec that automatically adjusts video quality based on available network bandwidth." onclick="showTip('abr')">
+          <span class="term-dot" style="background:#f59e0b;"></span>ABR
+        </div>
+      </div>
+
+      <!-- Tooltip popup -->
+      <div class="tooltip-popup hidden" id="tooltip-popup">
+        <div class="tooltip-title" id="tooltip-title">—</div>
+        <div class="tooltip-body" id="tooltip-body">—</div>
+        <button class="tooltip-close" onclick="closeTip()">✕</button>
+      </div>
+    </section>
+
+    <!-- ─── 5. COMPARISON TABLE ─── -->
+    <section class="card card--table card--full">
+      <div class="card-glow" style="--glow-color: #22d3ee;"></div>
+      <div class="card-header">
+        <div class="card-icon" style="--icon-color: #22d3ee;">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <rect x="1" y="1" width="14" height="14" rx="2" stroke="currentColor" stroke-width="1.2"/>
+            <path d="M1 5h14M5 5v9" stroke="currentColor" stroke-width="1.2"/>
+          </svg>
+        </div>
+        <div class="card-title-group">
+          <h2 class="card-title">Compression Comparison Matrix</h2>
+          <span class="card-subtitle">Live-updated when you interact with modules above</span>
+        </div>
+        <div class="table-legend">
+          <span class="legend-dot" style="background:#6366f1;"></span><span>Image</span>
+          <span class="legend-dot" style="background:#10b981;"></span><span>Audio</span>
+          <span class="legend-dot" style="background:#f59e0b;"></span><span>Video</span>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="comp-table" id="comp-table">
+          <thead>
+            <tr>
+              <th>Media Type</th>
+              <th>Format</th>
+              <th>Original Size</th>
+              <th>Compressed Size</th>
+              <th>Quality</th>
+              <th>Compression</th>
+              <th>Ratio</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="table-body">
+            <tr class="table-placeholder-row">
+              <td colspan="8">
+                <span class="table-placeholder-text">No data yet — interact with a module above to populate this table</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <span>Multimedia Compression &amp; Streaming Analyzer</span>
+    <span class="footer-sep">·</span>
+    <span>Deep Space Analytics v2.4.1</span>
+    <span class="footer-sep">·</span>
+    <span>Frontend simulation — no real files processed</span>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
