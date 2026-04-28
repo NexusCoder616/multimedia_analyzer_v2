@@ -64,8 +64,14 @@ app.use((err, req, res, next) => {
   });
 });
 
-app.listen(PORT, () => {
-  console.log(`🚀 Multimedia Analyzer Backend running on http://localhost:${PORT}`);
-  console.log(`📂 Uploads: ${uploadsDir}`);
-  console.log(`📂 Outputs: ${outputsDir}`);
-});
+// For local development
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`🚀 Multimedia Analyzer Backend running on http://localhost:${PORT}`);
+    console.log(`📂 Uploads: ${uploadsDir}`);
+    console.log(`📂 Outputs: ${outputsDir}`);
+  });
+}
+
+// Export for Vercel
+module.exports = app;
