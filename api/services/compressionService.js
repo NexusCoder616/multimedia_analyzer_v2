@@ -14,8 +14,12 @@ const isProduction = process.env.NODE_ENV === 'production';
 const baseDir = isProduction ? os.tmpdir() : process.cwd();
 
 // Set static paths for Vercel/Production
-ffmpeg.setFfmpegPath(ffmpegPath);
-ffmpeg.setFfprobePath(ffprobePath);
+try {
+  ffmpeg.setFfmpegPath(ffmpegPath);
+  ffmpeg.setFfprobePath(ffprobePath);
+} catch (e) {
+  console.warn("FFmpeg binaries not found, some features may not work.");
+}
 
 class CompressionService {
   /**
@@ -31,19 +35,17 @@ class CompressionService {
 
     const metadata = await sharp(filePath).metadata();
 
-    // Process JPG
-    await sharp(filePath)
+    // Process JPG to buffer
+    const jpgBuffer = await sharp(filePath)
       .jpeg({ quality: 75 })
-      .toFile(jpgPath);
+      .toBuffer();
 
-    // Process PNG
-    await sharp(filePath)
-      .png({ compressionLevel: 9 }) // Max lossless compression
-      .toFile(pngPath);
+    // Process PNG to buffer
+    const pngBuffer = await sharp(filePath)
+      .png({ compressionLevel: 9 })
+      .toBuffer();
 
     const originalStats = await fs.stat(filePath);
-    const jpgStats = await fs.stat(jpgPath);
-    const pngStats = await fs.stat(pngPath);
 
     const result = {
       original: { 
@@ -51,18 +53,18 @@ class CompressionService {
         format: metadata.format.toUpperCase() 
       },
       jpg: { 
-        size: this.formatBytes(jpgStats.size), 
+        size: this.formatBytes(jpgBuffer.length), 
         quality: 75, 
         compression: "Lossy (DCT)", 
-        saved: `${((1 - jpgStats.size / originalStats.size) * 100).toFixed(1)}%`,
-        url: `/outputs/${path.basename(jpgPath)}` 
+        saved: `${((1 - jpgBuffer.length / originalStats.size) * 100).toFixed(1)}%`,
+        url: `data:image/jpeg;base64,${jpgBuffer.toString('base64')}` 
       },
       png: { 
-        size: this.formatBytes(pngStats.size), 
+        size: this.formatBytes(pngBuffer.length), 
         quality: 100, 
         compression: "Lossless (DEFLATE)", 
-        saved: `${((1 - pngStats.size / originalStats.size) * 100).toFixed(1)}%`,
-        url: `/outputs/${path.basename(pngPath)}` 
+        saved: `${((1 - pngBuffer.length / originalStats.size) * 100).toFixed(1)}%`,
+        url: `data:image/png;base64,${pngBuffer.toString('base64')}` 
       },
       metadata: { 
         width: metadata.width, 

@@ -100,8 +100,26 @@
       </div>
 
       <div class="image-preview-wrap">
-        <div class="image-preview" id="img-preview">
-          <div class="img-placeholder">
+        <!-- Upload zone (image) -->
+        <div class="upload-zone upload-zone--image" id="image-upload-zone"
+             ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event,'image-upload-zone')"
+             ondrop="handleDrop(event,'image')" onclick="document.getElementById('image-file-input').click()">
+          <input type="file" id="image-file-input" accept="image/*" class="hidden"
+                 onchange="handleFileSelect(event,'image')" />
+          <div class="upload-icon upload-icon--indigo">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+              <path d="M9 2v9M6 5l3-3 3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M3 13v1.5A1.5 1.5 0 004.5 16h9A1.5 1.5 0 0015 14.5V13" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="upload-text">
+            <span class="upload-primary">Upload image for deep analysis</span>
+            <span class="upload-secondary">JPG, PNG, WebP · drag & drop or click</span>
+          </div>
+        </div>
+
+        <div class="image-preview hidden" id="img-preview">
+          <div class="img-placeholder hidden">
             <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
               <rect x="2" y="8" width="36" height="24" rx="3" stroke="#6366f1" stroke-width="1.5" stroke-dasharray="4 3"/>
               <circle cx="13" cy="17" r="4" stroke="#6366f1" stroke-width="1.5"/>
@@ -115,10 +133,10 @@
           </div>
         </div>
         <div class="image-controls">
-          <button class="btn btn--indigo" data-action="show-jpg" onclick="loadImage('jpg')">
+          <button class="btn btn--indigo" data-action="show-jpg" onclick="loadImage('jpg')" id="btn-show-jpg" disabled>
             <span class="btn-dot"></span>Show JPG
           </button>
-          <button class="btn btn--indigo btn--outline" data-action="show-png" onclick="loadImage('png')">
+          <button class="btn btn--indigo btn--outline" data-action="show-png" onclick="loadImage('png')" id="btn-show-png" disabled>
             <span class="btn-dot"></span>Show PNG
           </button>
         </div>
@@ -478,7 +496,7 @@
     <span class="footer-sep">·</span>
     <span>Deep Space Analytics v2.4.1</span>
     <span class="footer-sep">·</span>
-    <span>Frontend simulation — no real files processed</span>
+    <span>Powered by Node.js &amp; FFmpeg</span>
   </footer>
 
   <script src="script.js"></script>

@@ -159,7 +159,50 @@ const state = {
   videoInterval:   null,
   tableRows:       {},
   statCompressed:  0,
+  apiBase:         '/api'
 };
+
+async function syncHistory() {
+  try {
+    const response = await fetch(`${state.apiBase}/analysis/history`);
+    const history = await response.json();
+    
+    if (Array.isArray(history)) {
+      // Populate table with history
+      history.forEach((item, index) => {
+        addTableRow(`hist-${item.id}`, {
+          type: item.media_type.charAt(0).toUpperCase() + item.media_type.slice(1),
+          color: item.media_type === 'image' ? '#6366f1' : (item.media_type === 'audio' ? '#10b981' : '#f59e0b'),
+          format: item.format,
+          original: item.original_size,
+          compressed: item.compressed_size,
+          quality: item.quality > 90 ? '★★★★★' : '★★★★☆',
+          compression: item.compression_type
+        });
+      });
+      
+      // Update total compressed stat (rough estimate)
+      let totalKB = 0;
+      history.forEach(item => {
+        const val = parseFloat(item.compressed_size);
+        const unit = item.compressed_size.split(' ')[1];
+        if (unit === 'MB') totalKB += val * 1024;
+        else if (unit === 'KB') totalKB += val;
+      });
+      state.statCompressed = totalKB;
+      updateStatDisplay();
+    }
+  } catch (err) {
+    console.error("Failed to sync history:", err);
+  }
+}
+
+function updateStatDisplay() {
+  const display = state.statCompressed >= 1024
+    ? (state.statCompressed / 1024).toFixed(1) + ' MB'
+    : Math.round(state.statCompressed) + ' KB';
+  document.getElementById('stat-compressed').textContent = display;
+}
 
 /* ─────────────────────────────────────────────
    STARFIELD BACKGROUND
@@ -345,7 +388,10 @@ function loadImage(type) {
 
   // Table
   addTableRow('img-' + type, data.tableRow);
-  updateStat(data.compressedSize);
+  
+  // Update Global Stats
+  state.statCompressed += parseFloat(data.compressedSize) || 0;
+  updateStatDisplay();
 }
 
 /* ─────────────────────────────────────────────
@@ -434,7 +480,10 @@ function loadAudio(type) {
 
   // Table
   addTableRow('audio-' + type, data.tableRow);
-  updateStat('3.2 MB');
+  
+  // Update Global Stats
+  state.statCompressed += parseFloat(data.compressedSize) || 0;
+  updateStatDisplay();
 
   // Auto-play
   playAudio();
@@ -850,78 +899,130 @@ function handleFileSelect(e, type) {
 
 // Main processor — called for both drag-drop and file-picker
 function processUploadedFile(file, type) {
-  const url = URL.createObjectURL(file);
-
-  if (type === 'audio') {
-    processAudioFile(file, url);
+  if (type === 'image') {
+    processImageFile(file);
+  } else if (type === 'audio') {
+    processAudioFile(file);
   } else if (type === 'video') {
-    processVideoFile(file, url);
+    processVideoFile(file);
+  }
+}
+
+/* ── IMAGE UPLOAD PROCESSOR ── */
+async function processImageFile(file) {
+  const zone = document.getElementById('image-upload-zone');
+  const badge = document.getElementById('img-status-badge');
+  
+  zone.classList.add('has-file');
+  badge.textContent = 'UPLOADING';
+  badge.classList.add('active');
+
+  const formData = new FormData();
+  formData.append('file', file);
+
+  try {
+    const response = await fetch(`${state.apiBase}/image/compress`, {
+      method: 'POST',
+      body: formData
+    });
+    const data = await response.json();
+
+    if (data.error) throw new Error(data.message);
+
+    // Update IMAGE_DATA with real results
+    IMAGE_DATA['jpg'] = {
+      ...IMAGE_DATA['jpg'],
+      src: data.jpg.url,
+      compressedSize: data.jpg.size,
+      saved: data.jpg.saved,
+      tableRow: { ...IMAGE_DATA['jpg'].tableRow, original: data.original.size, compressed: data.jpg.size }
+    };
+    IMAGE_DATA['png'] = {
+      ...IMAGE_DATA['png'],
+      src: data.png.url,
+      compressedSize: data.png.size,
+      saved: data.png.saved,
+      tableRow: { ...IMAGE_DATA['png'].tableRow, original: data.original.size, compressed: data.png.size }
+    };
+
+    // Enable buttons
+    document.getElementById('btn-show-jpg').disabled = false;
+    document.getElementById('btn-show-png').disabled = false;
+    
+    // Hide upload zone and show preview
+    zone.classList.add('hidden');
+    document.getElementById('img-preview').classList.remove('hidden');
+
+    // Load JPG by default
+    loadImage('jpg');
+
+  } catch (err) {
+    console.error("Image upload failed:", err);
+    badge.textContent = 'FAILED';
+    badge.classList.remove('active');
+    alert("Image processing failed. Make sure the backend is running.");
   }
 }
 
 /* ── AUDIO UPLOAD PROCESSOR ── */
-function processAudioFile(file, url) {
-  const info  = guessCodec(file.type, file.name);
-  const size  = file.size;
-  const zone  = document.getElementById('audio-upload-zone');
-
-  // Update upload zone UI
+async function processAudioFile(file) {
+  const zone = document.getElementById('audio-upload-zone');
+  const badge = document.getElementById('audio-status-badge');
+  
   zone.classList.add('has-file');
   document.getElementById('audio-file-info').classList.remove('hidden');
-  document.getElementById('audio-filename').textContent = file.name.length > 18
-    ? file.name.slice(0, 15) + '…' + file.name.split('.').pop()
-    : file.name;
-  document.getElementById('audio-filesize').textContent = fmtBytes(size);
-
-  // Stop any currently playing audio
-  stopAudio();
-
-  // Swap in the uploaded file URL into the mp3 element and treat it as "custom"
-  const customEl = document.getElementById('audio-el-mp3');
-  customEl.src = url;
-  customEl.load();
-
-  // Derive display values
-  const isLossless = info.type === 'lossless';
-  const bitrateLabel = isLossless ? '1,411 kbps' : '~128 kbps';
-  const ratioLabel   = isLossless ? '1:1' : '~11:1';
-  const tagLabel     = `AUDIO · ${info.type === 'lossless' ? 'LOSSLESS' : 'LOSSY'}`;
-  const tagColor     = isLossless ? '#22d3ee' : '#10b981';
-
-  // Inject a "custom" entry into AUDIO_DATA so loadAudio can reuse it
-  AUDIO_DATA['custom'] = {
-    format: info.format,
-    bitrate: bitrateLabel,
-    codec: info.codec,
-    channels: 'Stereo',
-    ratio: ratioLabel,
-    efficiency: info.efficiency,
-    duration: '—',
-    waveColor: isLossless ? '#6ee7b7' : '#10b981',
-    analysisTag: tagLabel,
-    analysisTagColor: tagColor,
-    heading: `${info.format} — Uploaded Audio Sample`,
-    text: buildAudioAnalysisText(info, size),
-    metrics: buildAudioMetrics(info, size),
-    tableRow: {
-      type: 'Audio', color: tagColor, format: info.format,
-      original: fmtBytes(Math.round(size * (isLossless ? 1 : 11))),
-      compressed: fmtBytes(size),
-      quality: isLossless ? '★★★★★' : '★★★★☆',
-      compression: isLossless ? 'Lossless' : 'Lossy'
-    }
-  };
-
-  // Override the audio element ref to use mp3 slot (which now holds custom)
-  _audioEls['custom'] = customEl;
-
-  // Trigger normal load flow
-  loadAudio('custom');
-
-  // Badge
-  const badge = document.getElementById('audio-status-badge');
-  badge.textContent = 'UPLOAD';
+  document.getElementById('audio-filename').textContent = file.name;
+  document.getElementById('audio-filesize').textContent = fmtBytes(file.size);
+  
+  badge.textContent = 'UPLOADING';
   badge.classList.add('active');
+
+  const formData = new FormData();
+  formData.append('file', file);
+
+  try {
+    const response = await fetch(`${state.apiBase}/audio/compress`, {
+      method: 'POST',
+      body: formData
+    });
+    const data = await response.json();
+
+    if (data.error) throw new Error(data.message);
+
+    // Inject into AUDIO_DATA
+    AUDIO_DATA['custom'] = {
+      format: data.original.format,
+      bitrate: data.mp3.bitrate,
+      codec: data.mp3.codec,
+      channels: 'Stereo',
+      ratio: data.mp3.ratio,
+      efficiency: 85,
+      duration: data.original.duration,
+      waveColor: '#10b981',
+      analysisTag: 'AUDIO · PROCESSED',
+      analysisTagColor: '#10b981',
+      heading: `${data.original.format} — Analyzed Sample`,
+      text: `Deep analysis of your uploaded file. Original: ${data.original.size} (${data.original.sampleRate}). Compressed to MP3 ${data.mp3.bitrate}.`,
+      metrics: [`Original: ${data.original.size}`, `MP3: ${data.mp3.size}`, `Duration: ${data.original.duration}`],
+      tableRow: {
+        type: 'Audio', color: '#10b981', format: 'MP3',
+        original: data.original.size, compressed: data.mp3.size,
+        quality: '★★★★☆', compression: 'Lossy'
+      }
+    };
+
+    // Store the real audio element or URL
+    const customEl = document.getElementById('audio-el-mp3');
+    customEl.src = data.mp3.url;
+    _audioEls['custom'] = customEl;
+
+    loadAudio('custom');
+
+  } catch (err) {
+    console.error("Audio upload failed:", err);
+    badge.textContent = 'FAILED';
+    alert("Audio processing failed.");
+  }
 }
 
 function buildAudioAnalysisText(info, size) {
@@ -946,127 +1047,80 @@ function buildAudioMetrics(info, size) {
 }
 
 /* ── VIDEO UPLOAD PROCESSOR ── */
-function processVideoFile(file, url) {
-  const info = guessVideoCodec(file.type, file.name);
-  const size = file.size;
+async function processVideoFile(file) {
   const zone = document.getElementById('video-upload-zone');
-
-  // Update upload zone UI
+  const badge = document.getElementById('video-status-badge');
+  
   zone.classList.add('has-file');
   document.getElementById('video-file-info').classList.remove('hidden');
-  document.getElementById('video-filename').textContent = file.name.length > 18
-    ? file.name.slice(0, 15) + '…' + file.name.split('.').pop()
-    : file.name;
-  document.getElementById('video-filesize').textContent = fmtBytes(size);
+  document.getElementById('video-filename').textContent = file.name;
+  document.getElementById('video-filesize').textContent = fmtBytes(file.size);
+  
+  badge.textContent = 'UPLOADING';
+  badge.classList.add('active');
 
-  // Inject into VIDEO_DATA as 'custom' resolution
-  VIDEO_DATA['custom'] = {
-    src: url,
-    bitrate: '—',
-    codec: info.codec,
-    buffer: '—',
-    color: '#f59e0b',
-    fps: '—',
-    analysisTag: `VIDEO · ${info.format}`,
-    heading: `${info.format} — Uploaded Video Sample`,
-    text: buildVideoAnalysisText(info, size),
-    metrics: [`File: ${fmtBytes(size)}`, `Codec: ${info.codec}`, `Format: ${info.format}`, `Compression: ${info.compression}`],
-  };
+  const formData = new FormData();
+  formData.append('file', file);
 
-  // Probe video metadata once loaded
-  const videoEl = document.getElementById('video-el');
-  videoEl.src = url;
-  videoEl.load();
+  try {
+    const response = await fetch(`${state.apiBase}/video/upload`, {
+      method: 'POST',
+      body: formData
+    });
+    const data = await response.json();
 
-  videoEl.onloadedmetadata = () => {
-    const w = videoEl.videoWidth;
-    const h = videoEl.videoHeight;
-    const dur = videoEl.duration;
-    const res = w && h ? `${w}×${h}` : '—';
-    const durationFmt = isFinite(dur)
-      ? `${Math.floor(dur/60)}:${String(Math.floor(dur%60)).padStart(2,'0')}`
-      : '—';
+    if (data.error) throw new Error(data.message);
 
-    // Estimate bitrate from file size + duration
-    let bitrateLabel = '—';
-    if (isFinite(dur) && dur > 0) {
-      const kbps = ((size * 8) / dur / 1000).toFixed(0);
-      bitrateLabel = kbps + ' kbps';
-      VIDEO_DATA['custom'].bitrate = bitrateLabel;
+    // Start polling for this jobId
+    pollVideoJob(data.jobId);
+
+  } catch (err) {
+    console.error("Video upload failed:", err);
+    badge.textContent = 'FAILED';
+    alert("Video upload failed.");
+  }
+}
+
+async function pollVideoJob(jobId) {
+  const badge = document.getElementById('video-status-badge');
+  const msgEl = document.getElementById('video-msg-text');
+  
+  badge.textContent = 'PROCESSING';
+  msgEl.textContent = "Server is transcoding video into 360p, 720p, and 1080p…";
+
+  const interval = setInterval(async () => {
+    try {
+      const response = await fetch(`${state.apiBase}/job/${jobId}`);
+      const data = await response.json();
+
+      if (data.status === 'completed') {
+        clearInterval(interval);
+        handleVideoJobComplete(data.result);
+      } else if (data.status === 'failed') {
+        clearInterval(interval);
+        badge.textContent = 'FAILED';
+        msgEl.textContent = "Transcoding failed on server.";
+      }
+    } catch (err) {
+      console.error("Polling error:", err);
     }
+  }, 3000);
+}
 
-    // Infer quality tier
-    const stars = h >= 1080 ? '★★★★★' : h >= 720 ? '★★★★☆' : '★★★☆☆';
+function handleVideoJobComplete(result) {
+  const badge = document.getElementById('video-status-badge');
+  badge.textContent = 'COMPLETED';
+  badge.classList.add('active');
 
-    VIDEO_DATA['custom'].fps   = '—';
-    VIDEO_DATA['custom'].metrics = [
-      `File: ${fmtBytes(size)}`,
-      `Resolution: ${res}`,
-      `Duration: ${durationFmt}`,
-      `Codec: ${info.codec}`,
-    ];
+  // Update VIDEO_DATA
+  VIDEO_DATA['360p'] = { ...VIDEO_DATA['360p'], src: result.qualities['360p'].url, bitrate: result.qualities['360p'].bitrate };
+  VIDEO_DATA['720p'] = { ...VIDEO_DATA['720p'], src: result.qualities['720p'].url, bitrate: result.qualities['720p'].bitrate };
+  VIDEO_DATA['1080p'] = { ...VIDEO_DATA['1080p'], src: result.qualities['1080p'].url, bitrate: result.qualities['1080p'].bitrate };
 
-    // Add table row
-    addTableRow('video-custom', {
-      type: 'Video', color: '#f59e0b', format: `${info.codec} (${info.format})`,
-      original: '—', compressed: `${fmtBytes(size)} file`,
-      quality: stars, compression: info.compression
-    });
-
-    // Fill info cells
-    document.getElementById('video-res').textContent  = res;
-    document.getElementById('video-bitrate').textContent = bitrateLabel;
-    document.getElementById('video-codec').textContent   = info.codec;
-    document.getElementById('video-buffer').textContent  = '—';
-    document.getElementById('video-res-label').textContent = res;
-    document.getElementById('video-fps-label').textContent = '—';
-  };
-
-  // Show the video immediately
-  const placeholder = document.getElementById('video-placeholder');
-  const content     = document.getElementById('video-content');
-  const loading     = document.getElementById('video-loading');
-  const badge       = document.getElementById('video-status-badge');
-  const statusDot   = document.querySelector('.status-dot');
-
-  placeholder.classList.add('hidden');
-  loading.classList.remove('hidden');
-  document.getElementById('loading-text').textContent = 'Loading uploaded video…';
-  badge.textContent = 'BUFFERING';
-  badge.className   = 'card-status';
-
-  if (state.videoInterval) clearInterval(state.videoInterval);
-
-  setTimeout(() => {
-    loading.classList.add('hidden');
-    videoEl.classList.remove('hidden');
-    content.classList.remove('hidden');
-    videoEl.play().catch(() => {});
-
-    badge.textContent = 'UPLOAD';
-    badge.classList.add('active');
-    statusDot.classList.add('active');
-    statusDot.style.background = '#10b981';
-
-    document.getElementById('video-msg-text').textContent =
-      `✓ Uploaded ${info.format} file is playing locally — no network required.`;
-
-    document.getElementById('stat-codec').textContent   = info.codec;
-    document.getElementById('stat-quality').textContent = info.format;
-    document.getElementById('stat-network').textContent = 'Local File';
-
-    startVideoProgress();
-
-    updateAnalysis({
-      tag: VIDEO_DATA['custom'].analysisTag,
-      tagColor: '#f59e0b',
-      heading: VIDEO_DATA['custom'].heading,
-      text: VIDEO_DATA['custom'].text,
-      metrics: VIDEO_DATA['custom'].metrics,
-    });
-
-    updateStat('0 KB'); // uploaded — no download cost
-  }, 1200);
+  document.getElementById('video-msg-text').textContent = "✓ Transcoding complete! Select a resolution below to stream.";
+  
+  // Show first quality
+  selectVideoQuality(document.querySelector('[data-res="720"]'), '720p');
 }
 
 function buildVideoAnalysisText(info, size) {
@@ -1079,9 +1133,17 @@ function buildVideoAnalysisText(info, size) {
   return map[info.format] || `Your uploaded ${info.format} video file (${fmtBytes(size)}) is playing locally. The analyzer detected ${info.codec} encoding with ${info.compression.toLowerCase()} compression.`;
 }
 
+/* ─────────────────────────────────────────────
+   INIT
+───────────────────────────────────────────── */
+window.addEventListener('DOMContentLoaded', () => {
   // Initial idle waveform
   drawWaveform('#10b981', false);
 
   // Set stats bar default
-  document.getElementById('stat-network').textContent = 'Idle';
+  const netStat = document.getElementById('stat-network');
+  if (netStat) netStat.textContent = 'Idle';
+
+  // Sync with backend
+  syncHistory();
 });

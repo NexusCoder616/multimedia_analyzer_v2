@@ -37,6 +37,9 @@ fs.ensureDirSync(outputsDir);
 // Static file serving for outputs
 app.use('/outputs', express.static(outputsDir));
 
+// Serve frontend files from root
+app.use(express.static(path.join(__dirname, '../')));
+
 // API Routes
 app.use('/api/image', imageRoutes);
 app.use('/api/audio', audioRoutes);
